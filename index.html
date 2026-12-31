@@ -392,13 +392,67 @@ let state = readLocal() || (CLOUD?blank():roster());
 let ready = !CLOUD, isAdmin = false, cloud = null, saveT, pending = false, saveNo = 0;
 if(!CLOUD) writeLocal(JSON.stringify(state));
 
+/* ═════════ الحفظ المشترك ═════════
+   كل معلومة تُحفظ في مكان مستقل (مثال: l/الطالب/d1/pg)، ولا يُرسل إلا ما تغيّر،
+   فيستطيع أكثر من مشرف التسجيل في الوقت نفسه دون أن يمسح أحدهم عمل الآخر. */
+let base = {}, seen = {}; /* base: الموجود في القاعدة، seen: آخر نسخة وصلت إلى هذه الصفحة */
+function flat(s){
+  const f={st:s.start,r:JSON.stringify(s.rules)};
+  [["t",s.teams],["s",s.students],["a",s.adj]].forEach(([k,list])=>{
+    let m=Math.max(-1,...list.map(x=>Number.isFinite(x.o)?x.o:-1));
+    list.forEach(x=>{if(!Number.isFinite(x.o))x.o=++m;f[k+"/"+x.id]=JSON.stringify(x)});
+  });
+  for(const id in s.log)for(const d in s.log[id])for(const k in s.log[id][d])f[`l/${id}/${d}/${k}`]=s.log[id][d][k];
+  return f;
+}
+function leaves(o,p="",f={}){for(const k in o){const v=o[k];if(v&&typeof v==="object")leaves(v,p+k+"/",f);else f[p+k]=v}return f}
+function unflat(f){
+  const x={v:3,start:f.st,rules:{},teams:[],students:[],adj:[],log:{}};
+  try{x.rules=JSON.parse(f.r)}catch{}
+  const to={t:x.teams,s:x.students,a:x.adj};
+  for(const p in f){const q=p.split("/");
+    if(to[q[0]]&&q.length===2){try{to[q[0]].push(JSON.parse(f[p]))}catch{}}
+    else if(q[0]==="l"&&q.length===4){const L=x.log[q[1]]=x.log[q[1]]||{};(L[q[2]]=L[q[2]]||{})[q[3]]=f[p]}}
+  for(const k in to)to[k].sort((a,b)=>(a.o||0)-(b.o||0)||(a.id<b.id?-1:1));
+  return normal(x);
+}
+function diff(a,b){const d={};for(const k in b)if(b[k]!==a[k])d[k]=b[k];for(const k in a)if(!(k in b))d[k]=null;return d}
+function receive(val){
+  const before=flat(state), mine=pending&&ready?diff(seen,before):{}; let server=null;
+  if(val&&val.d){base=leaves(val.d);server=unflat(base)}
+  else{base={};if(val&&val.json){try{server=normal(JSON.parse(val.json))}catch{}}if(!server)server=val?blank():roster()}
+  const f=flat(server); seen={...f};
+  for(const k in mine){if(mine[k]===null)delete f[k];else f[k]=mine[k]}
+  const next=unflat(f), changedNow=!ready||Object.keys(diff(before,flat(next))).length>0;
+  const people=x=>JSON.stringify([x.teams,x.students,x.rules,x.start]), samePeople=people(state)===people(next);
+  state=next; ready=true; writeLocal(JSON.stringify(state));
+  if(changedNow)renderRemote(samePeople);
+}
+/* تعديل وصل من مشرف آخر: حدّث الشاشة دون أن يضيع ما يُكتب الآن */
+function renderRemote(samePeople){
+  if($("admin").hidden)return renderSite();
+  if(tab==="day"&&samePeople){
+    const D=compute();
+    document.querySelectorAll(".erow").forEach(row=>{const s=state.students.find(x=>x.id===row.dataset.sid);if(!s)return;
+      if(row.contains(document.activeElement)&&document.activeElement.matches("input"))refreshWk(s.id);else row.innerHTML=rowInner(s,D)});
+    document.querySelectorAll('[data-act="wird"]').forEach(b=>{const m=members({id:b.closest("[data-g]").dataset.g||null});b.setAttribute("aria-pressed",m.every(s=>entry(s.id)[b.dataset.v]))});
+    return;
+  }
+  const P=$("panel"),el=document.activeElement,key=e=>{const h=e.closest("[data-form],[data-sid],[data-tid]"),d=h?h.dataset:{},a=["in","ed","rule","pt","ch"].find(k=>e.dataset[k]);return JSON.stringify([d.form,d.sid,d.tid,a,a&&e.dataset[a],e.name])};
+  const act=P.contains(el)&&el.matches("input,select")?{k:key(el),v:el.value,a:el.type==="text"?el.selectionStart:null}:null;
+  const forms={};P.querySelectorAll("[data-form] [name]").forEach(e=>forms[key(e)]=e.value);
+  renderAdmin();
+  P.querySelectorAll("[data-form] [name]").forEach(e=>{const v=forms[key(e)];if(v===undefined)return;if(e.tagName!=="SELECT"||[...e.options].some(o=>o.value===v))e.value=v});
+  if(act)P.querySelectorAll("input,select").forEach(e=>{if(key(e)===act.k){e.value=act.v;e.focus({preventScroll:true});if(act.a!==null)e.setSelectionRange(act.a,act.a)}});
+}
+
 function save(){
   pending=true; const no=++saveNo; $("saved").textContent="جارٍ الحفظ…"; clearTimeout(saveT);
   saveT=setTimeout(async()=>{
     const j=JSON.stringify(state);
     try{
       const local=writeLocal(j);
-      if(CLOUD){ if(!cloud) throw 0; await cloud.set(j); } else if(!local) throw 0;
+      if(CLOUD){ if(!cloud) throw 0; const d=diff(base,flat(state)); if(Object.keys(d).length) await cloud.push(d); } else if(!local) throw 0;
       if(no===saveNo){pending=false;$("saved").textContent=CLOUD?"حُفظ وظهر للطلاب":"حُفظ على هذا الجهاز"}
     }catch(e){ if(no===saveNo)pending=false; $("saved").textContent="لم يُحفظ آخر تعديل"; toast(CLOUD?"لم يُحفظ التعديل. تأكد من الإنترنت ومن قواعد الصلاحيات في Firebase.":"المتصفح يمنع الحفظ على هذا الجهاز.",true)}
   },400);
@@ -412,13 +466,8 @@ async function connect(){
     if(!FIREBASE_CONFIG.databaseURL) throw new Error("no-url");
     const [a,d,u]=await Promise.all([import(v+"app.js"),import(v+"database.js"),import(v+"auth.js")]);
     const app=a.initializeApp(FIREBASE_CONFIG), r=d.ref(d.getDatabase(app),"jund"), auth=u.getAuth(app);
-    cloud={set:j=>d.set(r,{json:j,at:Date.now()}),login:(m,p)=>u.signInWithEmailAndPassword(auth,m,p),logout:()=>u.signOut(auth)};
-    d.onValue(r,s=>{
-      if(pending)return;
-      const val=s.val(); let x=null; try{x=normal(JSON.parse(val.json))}catch{}
-      const same=ready&&val&&val.json===JSON.stringify(state);
-      state=x||(val?blank():roster()); ready=true; if(x)writeLocal(val.json);
-      if(!same)renderAll();
+    cloud={push:x=>{const u={json:null};for(const k in x)u["d/"+k]=x[k];return d.update(r,u)},login:(m,p)=>u.signInWithEmailAndPassword(auth,m,p),logout:()=>u.signOut(auth)};
+    d.onValue(r,s=>{receive(s.val());
     },()=>{ready=true;renderAll();toast("تعذّرت قراءة البيانات. راجع قواعد الصلاحيات في Firebase.",true)});
     u.onAuthStateChanged(auth,x=>{isAdmin=!!x;if(!x)show("site")});
   }catch(e){ready=true;renderAll();toast(e.message==="no-url"?"قيمة databaseURL ناقصة في أول ملف index.html.":"تعذّر الاتصال بقاعدة البيانات. تأكد من الإنترنت ثم أعد فتح الصفحة.",true)}
