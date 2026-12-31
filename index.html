@@ -347,6 +347,17 @@ function defRules(){
   return{min1:3,min2:4,min3:6,top1:5,top2:6,top3:8,m1:1.5,m2:2,pen:30,penMode:"day",pt};
 }
 function blank(){return{v:3,start:FIRST_DAY,rules:defRules(),teams:[],students:[],log:{},adj:[]}}
+/* التقسيمة المبدئية: تظهر ما دامت قاعدة البيانات فارغة، وبعد أول حفظ تصبح التعديلات من لوحة التحكم */
+const ROSTER = [
+  ["الفريق الأزرق",0,["عمار","اللجي","عبد الله عبد الخالق","سيف الدين","يامن","حسن أبو رياش","مصطفى","أسيد"]],
+  ["الفريق الذهبي",5,["زيد","مالك","مسلم","كمال","أحمد صيام","نبيل","عبادة","تيم"]],
+  ["الفريق الأخضر",1,["علي","مسالمة","صلاح","ابو خضرة","محمد عوض الله","عبد الله","عمر الخطيب","قيس"]]
+];
+function roster(){
+  const s=blank();
+  ROSTER.forEach(([name,color,names],i)=>{const t="team"+(i+1);s.teams.push({id:t,name,motto:"",color});names.forEach((x,j)=>s.students.push({id:`st${i+1}_${j+1}`,name:x,teamId:t,type:"hifz"}))});
+  return s;
+}
 function sample(){
   const s=blank();
   s.teams=[["t1","كواسر النسيان","لا تفلت بعد اليوم"],["t2","حراس الثغور","ثباتٌ على الورد"],["t3","سرية الفتح","مبادرة وإتقان"],["t4","صقور التلاوة","همة تعانق السماء"]].map(([id,name,motto],i)=>({id,name,motto,color:i}));
@@ -377,7 +388,7 @@ function normal(x){
 }
 function readLocal(){try{return normal(JSON.parse(localStorage.getItem(KEY)))}catch{return null}}
 function writeLocal(j){try{localStorage.setItem(KEY,j);return true}catch{return false}}
-let state = readLocal() || (CLOUD?blank():sample());
+let state = readLocal() || (CLOUD?blank():roster());
 let ready = !CLOUD, isAdmin = false, cloud = null, saveT, pending = false, saveNo = 0;
 if(!CLOUD) writeLocal(JSON.stringify(state));
 
@@ -406,7 +417,7 @@ async function connect(){
       if(pending)return;
       const val=s.val(); let x=null; try{x=normal(JSON.parse(val.json))}catch{}
       const same=ready&&val&&val.json===JSON.stringify(state);
-      state=x||blank(); ready=true; if(x)writeLocal(val.json);
+      state=x||(val?blank():roster()); ready=true; if(x)writeLocal(val.json);
       if(!same)renderAll();
     },()=>{ready=true;renderAll();toast("تعذّرت قراءة البيانات. راجع قواعد الصلاحيات في Firebase.",true)});
     u.onAuthStateChanged(auth,x=>{isAdmin=!!x;if(!x)show("site")});
@@ -617,7 +628,7 @@ function pSet(){
   <div class="panel"><h3>الخصم تحت الحد الأدنى</h3><div class="form">${f("pen","النقاط المخصومة")}<label>يتكرر<select class="field" data-ch="penmode"><option value="day">كل يوم</option><option value="lesson" ${R.penMode==="lesson"?"selected":""}>كل درس فقط</option></select></label></div></div>
   <div class="panel"><h3>قيمة النقاط</h3>${["hifz","tathbit"].map(k=>`<p><b>${TRACK[k]}</b></p><div class="form" style="margin-bottom:16px">${ITEMS[k].map(i=>f(k+"_"+i[0],i[1]+(i[0]==="su"?" (للصفحة)":""),1)).join("")}</div>`).join("")}<div class="form">${f("wird","كل موضع من الورد",1)}</div></div>
   <div class="panel"><h3>نسخة احتياطية</h3><div class="btns"><button class="btn" data-act="export">تنزيل نسخة</button><button class="btn" data-act="import">استرجاع نسخة</button><input type="file" id="file" accept=".json,application/json" hidden></div></div>
-  <div class="panel"><h3>بدء من جديد</h3><div class="btns"><button class="btn" data-act="restart">تصفير النقاط مع إبقاء الأسماء</button><button class="btn bad" data-act="wipe">حذف كل البيانات</button><button class="btn" data-act="demo">تحميل بيانات تجريبية</button></div></div>`;
+  <div class="panel"><h3>بدء من جديد</h3><div class="btns"><button class="btn" data-act="restart">تصفير النقاط مع إبقاء الأسماء</button><button class="btn bad" data-act="wipe">حذف كل البيانات</button><button class="btn" data-act="roster">تحميل تقسيمة الطلاب</button><button class="btn" data-act="demo">تحميل بيانات تجريبية</button></div></div>`;
 }
 
 /* ═════════ التنقل والأحداث ═════════ */
@@ -648,6 +659,7 @@ const ACT={
   import(){$("file").click()},
   async restart(){const s=nextSunday(),[,m,d]=s.split("-").map(Number);if(!await ask(`تصفير كل النقاط وبدء التحدي من الأحد ${d}/${m}؟ تبقى أسماء الفرق والطلاب. لا يمكن التراجع.`,"تصفير النقاط"))return;state.log={};state.adj=[];state.start=s;state.students.forEach(x=>delete x.from);resetView();changed("صُفّرت النقاط")},
   async wipe(){if(!await ask("حذف كل الفرق والطلاب والنقاط؟ لا يمكن التراجع.","حذف كل البيانات"))return;state=blank();state.start=nextSunday();resetView();changed("حُذفت كل البيانات")},
+  async roster(){if(!await ask("استبدال الفرق والطلاب والنقاط الحالية بالتقسيمة المبدئية (3 فرق و24 طالبًا)؟ لا يمكن التراجع.","تحميل التقسيمة"))return;state=roster();resetView();changed("حُمّلت التقسيمة")},
   async demo(){if(!await ask("استبدال البيانات الحالية ببيانات تجريبية؟ لا يمكن التراجع.","تحميل التجريبية"))return;state=demo();resetView();changed("حُمّلت البيانات التجريبية")}
 };
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(b&&ACT[b.dataset.act])ACT[b.dataset.act](b)});
