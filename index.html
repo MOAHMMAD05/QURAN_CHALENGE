@@ -202,7 +202,11 @@ dialog::backdrop{background:rgba(18,56,74,.45)}
 dialog form{display:grid;gap:14px}
 dialog label{display:grid;gap:4px;font-weight:600}
 .err{color:var(--red);font-weight:600}
-#toast{position:fixed;inset-block-end:20px;inset-inline:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:#fff;border-radius:10px;padding:11px 18px;font-weight:500;z-index:50}
+#admin main{padding-bottom:110px}
+#savebar{position:fixed;inset-block-end:0;inset-inline:0;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(18,78,110,.1);z-index:20;padding-bottom:env(safe-area-inset-bottom)}
+#savebar .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:11px}
+#bar-msg{font-weight:600}#savebar .btns{flex-wrap:nowrap;flex:none}#savebar .btn{flex:none}#bar-save{min-width:110px}
+#toast{position:fixed;inset-block-end:88px;inset-inline:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:#fff;border-radius:10px;padding:11px 18px;font-weight:500;z-index:50}
 #toast.bad{background:var(--red)}
 
 @media(max-width:760px){
@@ -295,6 +299,7 @@ dialog label{display:grid;gap:4px;font-weight:600}
     <div class="btns"><button class="btn" data-act="view-site">عرض صفحة الطلاب</button><button class="btn" data-act="logout">خروج</button></div></div></header>
   <div class="notice" id="trial-note" hidden><div class="wrap"><b>وضع التجربة:</b> التعديلات محفوظة على هذا الجهاز فقط ولا تظهر للطلاب. لتظهر لهم، أكمل الربط مع Firebase في أول ملف index.html.</div></div>
   <main class="wrap"><div class="tabs" role="tablist" id="tabs"></div><div id="panel"></div></main>
+  <div id="savebar" hidden><div class="wrap"><span id="bar-msg" role="status"></span><div class="btns"><button class="btn" data-act="undo-day" id="bar-undo">إلغاء</button><button class="btn main" data-act="save-day" id="bar-save">حفظ</button></div></div></div>
 </div>
 
 <dialog id="login"><form method="dialog" id="login-form"><h2>دخول المشرف</h2>
@@ -312,9 +317,9 @@ dialog label{display:grid;gap:4px;font-weight:600}
 const DAYS = 20, WEEKS = [1,2,3], KEY = "jund_v2", MS = 864e5, FIRST_DAY = "2027-01-03", LESSON_WEEKDAYS = [0,2,5]; /* أحد، ثلاثاء، جمعة */
 const CLOUD = !!FIREBASE_CONFIG.apiKey;
 const TRACK = {hifz:"حفظ",tathbit:"تثبيت"};
-/* [المفتاح، الاسم، النقاط، هل يُدخل كعدد صفحات] */
+/* [المفتاح، الاسم، النقاط، طريقة الإدخال: 1 عدد صفحات، 2 عدد مرات، فارغ زر] */
 const ITEMS = {
-  hifz:[["pg","تسميع الصفحة",30,1],["dr","الدوري",20],["su","السورة تراكمي",10,1],["j1","جزء",400],["j3","ثلاثة أجزاء",600]],
+  hifz:[["pg","تسميع الصفحة",30,1],["dr","الدوري",20,2],["su","السورة تراكمي",10,1],["j1","جزء",400],["j3","ثلاثة أجزاء",600]],
   tathbit:[["pg","تسميع الصفحة",10,1],["mr","المراحل التراكمية",20],["j1","جزء",50],["j2","جزآن",80],["j3","ثلاثة أجزاء",120]]
 };
 const COLORS = [["#bfe3f8","#1678b5"],["#c2edd8","#0f7a55"],["#d6dcfb","#4a5cc0"],["#b9ecec","#0b7582"],["#deefbd","#587a12"],["#f9dcc4","#9a5216"]];
@@ -438,10 +443,10 @@ function receive(val){
 function renderRemote(samePeople){
   if($("admin").hidden)return renderSite();
   if(tab==="day"&&samePeople){
-    const D=compute();
+    const D=compute(draftLog());
     document.querySelectorAll(".erow").forEach(row=>{const s=state.students.find(x=>x.id===row.dataset.sid);if(!s)return;
       if(row.contains(document.activeElement)&&document.activeElement.matches("input"))refreshWk(s.id);else row.innerHTML=rowInner(s,D)});
-    document.querySelectorAll('[data-act="wird"]').forEach(b=>{const m=members({id:b.closest("[data-g]").dataset.g||null});b.setAttribute("aria-pressed",m.every(s=>entry(s.id)[b.dataset.v]))});
+    document.querySelectorAll('[data-act="wird"]').forEach(b=>{const m=members({id:b.closest("[data-g]").dataset.g||null});b.setAttribute("aria-pressed",m.every(s=>draftEntry(s.id)[b.dataset.v]))});
     return;
   }
   const P=$("panel"),el=document.activeElement,key=e=>{const h=e.closest("[data-form],[data-sid],[data-tid]"),d=h?h.dataset:{},a=["in","ed","rule","pt","ch"].find(k=>e.dataset[k]);return JSON.stringify([d.form,d.sid,d.tid,a,a&&e.dataset[a],e.name])};
@@ -453,17 +458,17 @@ function renderRemote(samePeople){
 }
 
 function save(){
-  pending=true; const no=++saveNo; $("saved").textContent="جارٍ الحفظ…"; clearTimeout(saveT);
+  pending=true; const no=++saveNo; $("saved").textContent=barMsg="جارٍ الحفظ…"; renderBar(); clearTimeout(saveT);
   saveT=setTimeout(async()=>{
     const j=JSON.stringify(state);
     try{
       const local=writeLocal(j);
       if(CLOUD){ if(!cloud) throw 0; const d=diff(base,flat(state)); if(Object.keys(d).length) await cloud.push(d); } else if(!local) throw 0;
-      if(no===saveNo){pending=false;$("saved").textContent=CLOUD?"حُفظ وظهر للطلاب":"حُفظ على هذا الجهاز"}
-    }catch(e){ if(no===saveNo)pending=false; $("saved").textContent="لم يُحفظ آخر تعديل"; toast(CLOUD?"لم يُحفظ التعديل. تأكد من الإنترنت ومن قواعد الصلاحيات في Firebase.":"المتصفح يمنع الحفظ على هذا الجهاز.",true)}
+      if(no===saveNo){pending=false;saved(true,CLOUD?"حُفظ وظهر للطلاب":"حُفظ على هذا الجهاز")}
+    }catch(e){ if(no===saveNo)pending=false; saved(false,"لم يُحفظ آخر تعديل"); toast(CLOUD?"لم يُحفظ التعديل. تأكد من الإنترنت ومن قواعد الصلاحيات في Firebase.":"المتصفح يمنع الحفظ على هذا الجهاز.",true)}
   },400);
 }
-addEventListener("beforeunload",e=>{if(pending)e.preventDefault()});
+addEventListener("beforeunload",e=>{if(pending||draftN())e.preventDefault()});
 addEventListener("storage",e=>{if(!CLOUD&&e.key===KEY){const s=readLocal();if(s){state=s;renderAll()}}});
 
 async function connect(){
@@ -487,10 +492,10 @@ async function connect(){
 const tasmee = (type,e) => r2(ITEMS[type].reduce((a,i)=>a+n(e[i[0]])*n(state.rules.pt[type+"_"+i[0]]),0));
 const wird = e => ((e.w1?1:0)+(e.w2?1:0))*n(state.rules.pt.wird);
 const multOf = (w,p) => {const R=state.rules;return p>R["top"+w]?R.m2:p>R["min"+w]?R.m1:1};
-function compute(){
+function compute(log=state.log){
   const R=state.rules,T=today(),LS=lessons(),last={};LS.forEach(d=>last[weekOf(d)]=d);
   const students=state.students.map(s=>{
-    const L=state.log[s.id]||{},w={},debts=[];
+    const L=log[s.id]||{},w={},debts=[];
     for(const k of WEEKS)w[k]={pages:0,credit:0,base:0,wird:0,adj:0,pen:0,penDays:0,min:R["min"+k]};
     for(let d=1;d<=DAYS;d++){
       const k=weekOf(d),x=w[k],e=L["d"+d];
@@ -517,7 +522,7 @@ const css = t => `--c:${color(t)[0]};--d:${color(t)[1]}`;
 const teamOf = id => state.teams.find(t=>t.id===id);
 const teamName = id => (teamOf(id)||{name:"بلا فريق"}).name;
 const studName = id => (state.students.find(s=>s.id===id)||{name:"طالب محذوف"}).name;
-const itemsT = (type,e) => ITEMS[type].filter(i=>n(e[i[0]])).map(i=>i[0]==="pg"?pagesT(n(e.pg)):i[3]?`${i[1]} (${pagesT(n(e[i[0]]))})`:i[1]);
+const itemsT = (type,e) => ITEMS[type].filter(i=>n(e[i[0]])).map(i=>i[0]==="pg"?pagesT(n(e.pg)):i[3]===1?`${i[1]} (${pagesT(n(e[i[0]]))})`:i[3]===2&&n(e[i[0]])!==1?`${i[1]} ×${n(e[i[0]])}`:i[1]);
 const ofStud = v => count(v,"طالب واحد","طالبين","طلاب","طالبًا");
 const wirdT = e => e.w1&&e.w2?"الورد: الموضعان":e.w1?"الورد: الموضع الأول":e.w2?"الورد: الموضع الثاني":"";
 const adjT = a => `${a.v>0?"تمت إضافة":"تم خصم"} ${ptsT(Math.abs(a.v))} ${a.v>0?"للطالب":"من الطالب"} ${studName(a.sid)}`;
@@ -583,7 +588,7 @@ function renderStudents(D){
 }
 function renderSystem(){
   const R=state.rules,P=R.pt;
-  $("point-tables").innerHTML=["hifz","tathbit"].map(k=>`<div class="ptab ${k}"><h3>طلاب ال${TRACK[k]}</h3><ul>${ITEMS[k].map(i=>`<li><span>${i[1]}</span><b class="num">${i[0]==="su"?`عدد صفحات السورة × ${P[k+"_su"]}`:ptsT(P[k+"_"+i[0]])}</b></li>`).join("")}</ul></div>`).join("")+`<div class="ptab wird"><h3>الورد، لجميع طلاب المجموعة</h3><ul><li><span>الموضع الأول</span><b class="num">${ptsT(P.wird)}</b></li><li><span>الموضع الثاني</span><b class="num">${ptsT(P.wird)}</b></li></ul></div>`;
+  $("point-tables").innerHTML=["hifz","tathbit"].map(k=>`<div class="ptab ${k}"><h3>طلاب ال${TRACK[k]}</h3><ul>${ITEMS[k].map(i=>`<li><span>${i[1]}</span><b class="num">${i[0]==="su"?`عدد صفحات السورة × ${P[k+"_su"]}`:i[3]===2?`${ptsT(P[k+"_"+i[0]])} لكل دوري`:ptsT(P[k+"_"+i[0]])}</b></li>`).join("")}</ul></div>`).join("")+`<div class="ptab wird"><h3>الورد، لجميع طلاب المجموعة</h3><ul><li><span>الموضع الأول</span><b class="num">${ptsT(P.wird)}</b></li><li><span>الموضع الثاني</span><b class="num">${ptsT(P.wird)}</b></li></ul></div>`;
   $("week-rules").innerHTML=`<h3>الحد الأدنى والمضاعفة</h3><div class="scroll"><table><thead><tr><th>الأسبوع</th><th>الحد الأدنى</th><th>تُضرب ×${R.m1}</th><th>×${R.m2}</th></tr></thead><tbody>${WEEKS.map(w=>`<tr><th>${["","الأول","الثاني","الثالث"][w]}</th><td>${pagesT(R["min"+w])}</td><td>فوق ${R["min"+w]} حتى ${R["top"+w]}</td><td>فوق ${R["top"+w]}</td></tr>`).join("")}</tbody></table></div>${n(R.pen)?`<p>من ينتهي أسبوعه دون الحد الأدنى يُخصم منه ${ptsT(R.pen)} ${R.penMode==="day"?"كل يوم":"كل درس"} حتى يعوّض الصفحات الناقصة.</p>`:""}`;
   const plus=state.adj.filter(a=>a.v>0&&state.students.some(s=>s.id===a.sid)).slice(-6).reverse();
   $("bonus").hidden=!plus.length;
@@ -598,7 +603,30 @@ function teamOpts(v){return state.teams.map(t=>`<option value="${esc(t.id)}" ${t
 const typeOpts=v=>Object.entries(TRACK).map(([k,l])=>`<option value="${k}" ${k===v?"selected":""}>${l}</option>`).join("");
 const lessonOpts=()=>lessons().map((d,i)=>`<option value="${d}" ${d===eDay?"selected":""}>الدرس ${i+1}، ${dateT(d)}${d===today()?" (اليوم)":""}</option>`).join("");
 const entry=(sid,d=eDay)=>(state.log[sid]||{})["d"+d]||{};
+/* ═════════ مسودة الدرس: لا يُحفظ شيء ولا يراه الطلاب قبل الضغط على «حفظ» ═════════ */
+let draft={}, sending=null, barMsg="";
+const dKey=(sid,d,k)=>[sid,"d"+d,k].join("/");
+const draftN=()=>new Set(Object.keys(draft).map(k=>k.split("/")[0])).size;
+function put(log,key,v){const [sid,d,k]=key.split("/"),L=log[sid]=log[sid]||{},e=L[d]=L[d]||{};if(v)e[k]=v;else delete e[k];if(!Object.keys(e).length)delete L[d]}
+function draftLog(){const l=JSON.parse(JSON.stringify(state.log));for(const k in draft)put(l,k,draft[k]);return l}
+const draftEntry=sid=>{const e={...entry(sid)};for(const k in draft){const q=k.split("/");if(q[0]===sid&&q[1]==="d"+eDay){if(draft[k])e[q[2]]=draft[k];else delete e[q[2]]}}return e};
+function setItem(sid,k,v){const key=dKey(sid,eDay,k);v=n(v);if(v===n(entry(sid)[k]))delete draft[key];else draft[key]=v;barMsg="";renderBar()}
+function renderBar(){
+  const c=draftN(),b=$("savebar");b.hidden=!c&&(tab!=="day"||!state.students.length);
+  $("bar-msg").textContent=c?`لم يُحفظ بعد: ${count(c,"طالب واحد","طالبان","طلاب","طالبًا")}`:barMsg||"لا توجد تعديلات جديدة";
+  $("bar-save").disabled=!c;$("bar-undo").hidden=!c;
+}
+function saveDraft(){
+  sending={...draft};for(const k in draft)if(state.students.some(s=>s.id===k.split("/")[0]))put(state.log,k,draft[k]);
+  draft={};save();if(tab!=="day")renderAdmin();
+}
+function saved(ok,msg){ /* نتيجة آخر حفظ، وعند الفشل تعود التعديلات إلى المسودة حتى لا تضيع */
+  $("saved").textContent=msg;barMsg=msg;
+  if(sending){if(!ok)draft={...sending,...draft};sending=null;if(!ok&&tab==="day"&&!$("admin").hidden)renderAdmin()}
+  renderBar();
+}
 function renderAdmin(){
+  renderBar();
   $("trial-note").hidden=CLOUD;
   if(!lessons().includes(eDay))eDay=curLesson();
   $("tabs").innerHTML=TABS.map(([k,l])=>`<button role="tab" data-act="tab" data-v="${k}" aria-selected="${k===tab}">${l}</button>`).join("");
@@ -608,26 +636,21 @@ const needPeople='<div class="empty"><p>أضف الفرق والطلاب أول�
 const groups=()=>[...state.teams,...(state.students.some(s=>!teamOf(s.teamId))?[{id:null,name:"بلا فريق"}]:[])];
 const members=t=>state.students.filter(s=>t.id===null?!teamOf(s.teamId):s.teamId===t.id);
 function rowInner(s,D){
-  const e=entry(s.id),x=D.students.find(y=>y.id===s.id).w[weekOf(eDay)];
+  const e=draftEntry(s.id),x=D.students.find(y=>y.id===s.id).w[weekOf(eDay)];
   return`<div class="ename"><b>${esc(s.name)}</b> <span class="tag">${TRACK[s.type]}</span><div class="small muted num ewk">${ewk(s,e,x)}</div></div>
   <div class="step"><button data-act="step" data-v="1" aria-label="زيادة صفحة">+</button><input class="num" type="number" inputmode="decimal" min="0" step="0.5" data-in="pg" value="${e.pg||""}" placeholder="0" aria-label="صفحات ${esc(s.name)}"><button data-act="step" data-v="-1" aria-label="إنقاص صفحة">−</button></div>
-  <div class="chips">${ITEMS[s.type].slice(1).map(i=>i[3]?`<label class="chipin">${i[1]}<input class="num" type="number" inputmode="decimal" min="0" data-in="${i[0]}" value="${e[i[0]]||""}" placeholder="صفحات"></label>`:`<button class="chip" data-act="chip" data-v="${i[0]}" aria-pressed="${!!e[i[0]]}">${i[1]}</button>`).join("")}</div>`;
+  <div class="chips">${ITEMS[s.type].slice(1).map(i=>i[3]?`<label class="chipin">${i[1]}<input class="num" type="number" inputmode="decimal" min="0" data-in="${i[0]}" value="${e[i[0]]||""}" placeholder="${i[3]===2?"العدد":"صفحات"}"></label>`:`<button class="chip" data-act="chip" data-v="${i[0]}" aria-pressed="${!!e[i[0]]}">${i[1]}</button>`).join("")}</div>`;
 }
 const ewk=(s,e,x)=>`الدرس: <b>${r2(tasmee(s.type,e)+wird(e))}</b>، الأسبوع: ${x.credit} من ${pagesT(x.min)}${x.mult>1?` (×${x.mult})`:""}`;
 function pDay(){
   if(!state.students.length)return needPeople;
-  const D=compute(),gs=groups().filter(t=>eTeam==="all"||t.id===eTeam);
-  return`<div class="panel"><div class="form"><label class="grow">الدرس<select class="field" data-ch="eday">${lessonOpts()}</select></label><label class="grow">الفريق<select class="field" data-ch="eteam"><option value="all">كل الفرق</option>${teamOpts(eTeam)}</select></label></div><p class="small muted" style="margin-top:10px">سجّل عدد الصفحات واضغط على ما سمّعه الطالب، والنقاط تُحسب وحدها. الحفظ تلقائي.</p></div>
-  ${gs.map(t=>{const m=members(t);return`<div class="panel" data-g="${esc(t.id??"")}" style="${css(t)}"><div class="ghead"><h3 style="color:var(--d)">${esc(t.name)}</h3>${m.length?`<div class="chips"><span class="small">الورد للجميع:</span>${[["w1","الموضع الأول"],["w2","الموضع الثاني"]].map(([k,l])=>`<button class="chip" data-act="wird" data-v="${k}" aria-pressed="${m.every(s=>entry(s.id)[k])}">${l}</button>`).join("")}</div>`:""}</div>${m.map(s=>`<div class="erow" data-sid="${esc(s.id)}">${rowInner(s,D)}</div>`).join("")||'<p class="muted">لا يوجد طلاب في هذا الفريق.</p>'}</div>`}).join("")}`;
-}
-function setItem(sid,k,v){
-  const L=state.log[sid]=state.log[sid]||{},e=L["d"+eDay]=L["d"+eDay]||{};
-  v=n(v);if(v)e[k]=v;else delete e[k];
-  if(!Object.keys(e).length)delete L["d"+eDay];
+  const D=compute(draftLog()),gs=groups().filter(t=>eTeam==="all"||t.id===eTeam);
+  return`<div class="panel"><div class="form"><label class="grow">الدرس<select class="field" data-ch="eday">${lessonOpts()}</select></label><label class="grow">الفريق<select class="field" data-ch="eteam"><option value="all">كل الفرق</option>${teamOpts(eTeam)}</select></label></div><p class="small muted" style="margin-top:10px">سجّل عدد الصفحات واضغط على ما سمّعه الطالب، والنقاط تُحسب وحدها. لا يظهر شيء للطلاب قبل أن تضغط «حفظ» في الأسفل.</p></div>
+  ${gs.map(t=>{const m=members(t);return`<div class="panel" data-g="${esc(t.id??"")}" style="${css(t)}"><div class="ghead"><h3 style="color:var(--d)">${esc(t.name)}</h3>${m.length?`<div class="chips"><span class="small">الورد للجميع:</span>${[["w1","الموضع الأول"],["w2","الموضع الثاني"]].map(([k,l])=>`<button class="chip" data-act="wird" data-v="${k}" aria-pressed="${m.every(s=>draftEntry(s.id)[k])}">${l}</button>`).join("")}</div>`:""}</div>${m.map(s=>`<div class="erow" data-sid="${esc(s.id)}">${rowInner(s,D)}</div>`).join("")||'<p class="muted">لا يوجد طلاب في هذا الفريق.</p>'}</div>`}).join("")}`;
 }
 function refreshWk(sid){
-  const row=document.querySelector(`.erow[data-sid="${CSS.escape(sid)}"]`),s=compute().students.find(x=>x.id===sid);
-  if(row&&s)row.querySelector(".ewk").innerHTML=ewk(s,entry(sid),s.w[weekOf(eDay)]);
+  const row=document.querySelector(`.erow[data-sid="${CSS.escape(sid)}"]`),s=compute(draftLog()).students.find(x=>x.id===sid);
+  if(row&&s)row.querySelector(".ewk").innerHTML=ewk(s,draftEntry(sid),s.w[weekOf(eDay)]);
 }
 function sumRows(){
   const D=compute(),w=weekOf(eDay);
@@ -731,19 +754,21 @@ async function openPhoto(){
 function show(v){const a=v==="admin"&&isAdmin;$("site").hidden=a;$("admin").hidden=!a;if(a){$("saved").textContent="";renderAdmin()}else renderSite();document.title=a?"لوحة التحكم | فاستبقوا الخيرات":"تحدي فاستبقوا الخيرات"}
 function renderAll(){if(!$("admin").hidden)renderAdmin();else renderSite()}
 const changed=msg=>{save();renderAdmin();if(msg)toast(msg)};
-const resetView=()=>{aWeek=String(weekOf(curDay()));eDay=curLesson();eTeam="all";period=String(weekOf(curDay()))};
+const resetView=()=>{draft={};aWeek=String(weekOf(curDay()));eDay=curLesson();eTeam="all";period=String(weekOf(curDay()))};
 async function copy(t){try{await navigator.clipboard.writeText(t);toast("نُسخ الملخص")}catch{toast("المتصفح منع النسخ. جرّب من الموقع بعد رفعه.",true)}}
 const ACT={
   seg(b){period=b.dataset.v;const host=b.closest("section").id;renderSite();document.querySelector(`#${host} [data-act=seg][data-v="${period}"]`).focus({preventScroll:true})},
   login(){if(isAdmin)return show("admin");$("mail-l").hidden=!CLOUD;$("trial-hint").textContent=CLOUD?"":"كلمة مرور التجربة: "+TRIAL_PASSWORD;$("login-err").hidden=true;$("pass").value="";$("login").showModal()},
   "close-login"(){$("login").close()},
-  "view-site"(){show("site");scrollTo(0,0)},
-  async logout(){if(CLOUD&&cloud)await cloud.logout();isAdmin=false;show("site")},
+  "save-day"(){saveDraft()},
+  async "undo-day"(){if(!await ask("إلغاء كل التعديلات التي لم تُحفظ؟","إلغاء التعديلات"))return;draft={};barMsg="";renderAdmin()},
+  "view-site"(){show("site");scrollTo(0,0);if(draftN())toast("عندك تعديلات لم تُحفظ بعد في لوحة التحكم.",true)},
+  async logout(){if(draftN()){if(!await ask("عندك تعديلات لم تُحفظ. الخروج يلغيها.","خروج بدون حفظ"))return;draft={}}if(CLOUD&&cloud)await cloud.logout();isAdmin=false;show("site")},
   tab(b){tab=b.dataset.v;renderAdmin()},
   lesson(b){eDay=Number(b.dataset.v);renderAdmin()},
   step(b){const i=b.closest(".erow").querySelector("[data-in=pg]");i.value=Math.max(0,n(i.value)+Number(b.dataset.v))||"";i.dispatchEvent(new Event("input",{bubbles:true}))},
-  chip(b){const sid=b.closest(".erow").dataset.sid,on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);setItem(sid,b.dataset.v,on?1:0);refreshWk(sid);save()},
-  wird(b){const g=b.closest("[data-g]").dataset.g,on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);members({id:g||null}).forEach(s=>{setItem(s.id,b.dataset.v,on?1:0);refreshWk(s.id)});save()},
+  chip(b){const sid=b.closest(".erow").dataset.sid,on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);setItem(sid,b.dataset.v,on?1:0);refreshWk(sid)},
+  wird(b){const g=b.closest("[data-g]").dataset.g,on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);members({id:g||null}).forEach(s=>{setItem(s.id,b.dataset.v,on?1:0);refreshWk(s.id)})},
   "copy-sum"(){copy(sumText())},
   photo(){openPhoto()},
   async "photo-share"(){try{await navigator.share({files:[photo]})}catch(e){if(e.name!=="AbortError")toast("لم تفتح المشاركة. نزّل الصورة وأرسلها من المعرض.",true)}},
@@ -753,7 +778,7 @@ const ACT={
   aweek(b){aWeek=b.dataset.v;renderAdmin()},
   "week-adj"(){aWeek=String(weekOf(eDay));tab="adj";renderAdmin();document.querySelector(".aboxes").scrollIntoView({block:"center"})},
   "del-adj"(b){const id=b.closest("[data-aid]").dataset.aid;state.adj=state.adj.filter(a=>a.id!==id);changed("أُلغيت العملية")},
-  async "del-stud"(b){const id=b.closest("[data-sid]").dataset.sid;if(!await ask(`حذف ${studName(id)} وكل نقاطه؟ لا يمكن التراجع.`,"حذف الطالب"))return;state.students=state.students.filter(x=>x.id!==id);delete state.log[id];state.adj=state.adj.filter(a=>a.sid!==id);changed("حُذف الطالب")},
+  async "del-stud"(b){const id=b.closest("[data-sid]").dataset.sid;if(!await ask(`حذف ${studName(id)} وكل نقاطه؟ لا يمكن التراجع.`,"حذف الطالب"))return;state.students=state.students.filter(x=>x.id!==id);delete state.log[id];for(const k in draft)if(k.startsWith(id+"/"))delete draft[k];state.adj=state.adj.filter(a=>a.sid!==id);changed("حُذف الطالب")},
   async "del-team"(b){const id=b.closest("[data-tid]").dataset.tid;if(state.students.some(s=>s.teamId===id))return toast("انقل طلاب هذا الفريق إلى فريق آخر أو احذفهم أولًا.",true);if(!await ask(`حذف فريق ${teamName(id)}؟`,"حذف الفريق"))return;state.teams=state.teams.filter(t=>t.id!==id);if(eTeam===id)eTeam="all";changed("حُذف الفريق")},
   export(){const a=document.createElement("a"),u=URL.createObjectURL(new Blob([JSON.stringify(state,null,1)],{type:"application/json"}));a.href=u;a.download=`jund-backup-${iso(new Date())}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)},
   import(){$("file").click()},
@@ -765,7 +790,7 @@ const ACT={
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(b&&ACT[b.dataset.act])ACT[b.dataset.act](b)});
 document.addEventListener("input",e=>{const t=e.target;
   if(t.id==="q")return renderStudents(compute());
-  if(t.dataset.in){const sid=t.closest(".erow").dataset.sid;setItem(sid,t.dataset.in,t.value);refreshWk(sid);save()}
+  if(t.dataset.in){const sid=t.closest(".erow").dataset.sid;setItem(sid,t.dataset.in,t.value);refreshWk(sid)}
 });
 document.addEventListener("change",async e=>{const t=e.target,d=t.dataset;
   if(t.id==="team-filter")return renderStudents(compute());
