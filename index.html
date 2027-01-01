@@ -681,7 +681,7 @@ function pSet(){
 }
 
 /* ═════════ التنقل والأحداث ═════════ */
-function show(v){const a=v==="admin"&&isAdmin;$("site").hidden=a;$("admin").hidden=!a;if(a){$("saved").textContent="";renderAdmin()}else renderSite();document.title=a?"لوحة التحكم | جند القرآن":"تحدي جند القرآن"}
+function show(v){const a=v==="admin"&&isAdmin;$("site").hidden=a;$("admin").hidden=!a;if(a){$("saved").textContent="";renderAdmin()}else renderSite();document.title=a?"لوحة التحكم | فاستبقوا الخيرات":"تحدي فاستبقوا الخيرات"}
 function renderAll(){if(!$("admin").hidden)renderAdmin();else renderSite()}
 const changed=msg=>{save();renderAdmin();if(msg)toast(msg)};
 const resetView=()=>{aWeek=String(weekOf(curDay()));eDay=curLesson();eTeam="all";period=String(weekOf(curDay()))};
