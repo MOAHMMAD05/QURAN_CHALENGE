@@ -73,7 +73,7 @@ button{cursor:pointer}
 .clock b{display:block;font:700 2rem/1.15 var(--kufi);font-variant-numeric:tabular-nums}
 .clock div:first-child b{font-size:3.3rem;line-height:1;color:var(--blue)}
 .clock span{font-size:.82rem;color:var(--soft)}
-.track{display:grid;grid-template-columns:1fr 1fr;gap:12px 22px}
+.track{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .track p{font-size:.85rem;margin-bottom:5px;color:var(--soft);white-space:nowrap}
 .track p.now{color:var(--ink);font-weight:700}
 .days{display:flex;gap:3px}
@@ -109,7 +109,7 @@ section.block{padding-block:44px 8px}
 .lead-tag{font-weight:700;color:var(--gold-t);font-size:.9rem}
 
 /* ── متصدرو الأسابيع ── */
-.weeks{display:grid;grid-template-columns:repeat(4,1fr);margin-top:22px;border-block:1px solid var(--line)}
+.weeks{display:grid;grid-template-columns:repeat(3,1fr);margin-top:22px;border-block:1px solid var(--line)}
 .weeks>div{padding:16px 18px}
 .weeks>div+div{border-inline-start:1px solid var(--line)}
 .weeks h3{font-size:1rem;color:var(--blue-d)}
@@ -182,7 +182,7 @@ footer{padding:44px 0 34px;text-align:center;color:var(--soft)}
 .chip[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
 .chipin{display:flex;align-items:center;gap:7px;border:1px solid #b9d5e2;border-radius:9px;padding-inline-start:12px;min-height:40px;font-size:.93rem;font-weight:500;overflow:hidden}
 .chipin input{border:0;border-inline-start:1px solid #b9d5e2;width:76px;min-height:40px;text-align:center;background:#f5fbfe}
-.lpick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:16px}
+.lpick{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-bottom:16px}
 .lpick button{border:0;background:#dceef7;border-radius:10px;padding:8px 2px;font-size:.9rem;line-height:1.5}
 .lpick b{display:block}.lpick [aria-pressed=true]{background:var(--blue);color:#fff}
 .srow{display:grid;grid-template-columns:minmax(150px,1fr) 2fr auto;gap:14px;align-items:center;padding:11px 0;border-top:1px solid #e4f0f6}
@@ -309,7 +309,7 @@ dialog label{display:grid;gap:4px;font-weight:600}
 <script>
 "use strict";
 /* ═════════ ثوابت ═════════ */
-const DAYS = 27, WEEKS = [1,2,3,4], KEY = "jund_v2", MS = 864e5, FIRST_DAY = "2027-01-03", LESSON_WEEKDAYS = [0,2,5]; /* أحد، ثلاثاء، جمعة */
+const DAYS = 20, WEEKS = [1,2,3], KEY = "jund_v2", MS = 864e5, FIRST_DAY = "2027-01-03", LESSON_WEEKDAYS = [0,2,5]; /* أحد، ثلاثاء، جمعة */
 const CLOUD = !!FIREBASE_CONFIG.apiKey;
 const TRACK = {hifz:"حفظ",tathbit:"تثبيت"};
 /* [المفتاح، الاسم، النقاط، هل يُدخل كعدد صفحات] */
@@ -318,9 +318,9 @@ const ITEMS = {
   tathbit:[["pg","تسميع الصفحة",10,1],["mr","المراحل التراكمية",20],["j1","جزء",50],["j2","جزآن",80],["j3","ثلاثة أجزاء",120]]
 };
 const COLORS = [["#bfe3f8","#1678b5"],["#c2edd8","#0f7a55"],["#d6dcfb","#4a5cc0"],["#b9ecec","#0b7582"],["#deefbd","#587a12"],["#f9dcc4","#9a5216"]];
-const WEEK = ["","الأسبوع الأول","الأسبوع الثاني","الأسبوع الثالث","الأسبوع الرابع"];
-const weekOf = d => d<=7?1:d<=14?2:d<=21?3:4;
-const weekDays = w => w===1?[1,7]:w===2?[8,14]:w===3?[15,21]:[22,DAYS];
+const WEEK = ["","الأسبوع الأول","الأسبوع الثاني","الأسبوع الثالث"];
+const weekOf = d => d<=7?1:d<=14?2:3;
+const weekDays = w => w===1?[1,7]:w===2?[8,14]:[15,DAYS];
 
 /* ═════════ أدوات ═════════ */
 const $ = id => document.getElementById(id);
@@ -350,7 +350,7 @@ function ask(t,yes){return new Promise(r=>{const d=$("ask");$("ask-t").textConte
 /* ═════════ البيانات ═════════ */
 function defRules(){
   const pt={wird:20};for(const k in ITEMS)ITEMS[k].forEach(i=>pt[k+"_"+i[0]]=i[2]);
-  return{min1:3,min2:4,min3:6,min4:6,top1:5,top2:6,top3:8,top4:8,m1:1.5,m2:2,pen:30,penMode:"day",pt};
+  return{min1:3,min2:4,min3:6,top1:5,top2:6,top3:8,m1:1.5,m2:2,pen:30,penMode:"day",pt};
 }
 function blank(){return{v:3,start:FIRST_DAY,rules:defRules(),teams:[],students:[],log:{},adj:[]}}
 /* التقسيمة المبدئية: تظهر ما دامت قاعدة البيانات فارغة، وبعد أول حفظ تصبح التعديلات من لوحة التحكم */
@@ -524,7 +524,7 @@ const adjT = a => `${a.v>0?"تمت إضافة":"تم خصم"} ${ptsT(Math.abs(a.
 
 /* ═════════ صفحة الطلاب ═════════ */
 let period=String(weekOf(curDay())), opened=new Set();
-const PERIODS=[["1","الأول"],["2","الثاني"],["3","الثالث"],["4","الرابع"],["all","الإجمالي"]];
+const PERIODS=[["1","الأول"],["2","الثاني"],["3","الثالث"],["all","الإجمالي"]];
 function renderSegs(){document.querySelectorAll("[data-seg]").forEach(e=>{e.setAttribute("role","group");e.setAttribute("aria-label","الأسبوع");e.innerHTML=PERIODS.map(([a,b])=>`<button type="button" data-act="seg" data-v="${a}" aria-pressed="${a===period}">${b}</button>`).join("")})}
 function tick(){
   const now=new Date(), st=midnight(state.start), end=dayDate(DAYS+1), before=now<st, over=now>=end;
@@ -584,7 +584,7 @@ function renderStudents(D){
 function renderSystem(){
   const R=state.rules,P=R.pt;
   $("point-tables").innerHTML=["hifz","tathbit"].map(k=>`<div class="ptab ${k}"><h3>طلاب ال${TRACK[k]}</h3><ul>${ITEMS[k].map(i=>`<li><span>${i[1]}</span><b class="num">${i[0]==="su"?`عدد صفحات السورة × ${P[k+"_su"]}`:ptsT(P[k+"_"+i[0]])}</b></li>`).join("")}</ul></div>`).join("")+`<div class="ptab wird"><h3>الورد، لجميع طلاب المجموعة</h3><ul><li><span>الموضع الأول</span><b class="num">${ptsT(P.wird)}</b></li><li><span>الموضع الثاني</span><b class="num">${ptsT(P.wird)}</b></li></ul></div>`;
-  $("week-rules").innerHTML=`<h3>الحد الأدنى والمضاعفة</h3><div class="scroll"><table><thead><tr><th>الأسبوع</th><th>الحد الأدنى</th><th>تُضرب ×${R.m1}</th><th>×${R.m2}</th></tr></thead><tbody>${WEEKS.map(w=>`<tr><th>${["","الأول","الثاني","الثالث","الرابع"][w]}</th><td>${pagesT(R["min"+w])}</td><td>فوق ${R["min"+w]} حتى ${R["top"+w]}</td><td>فوق ${R["top"+w]}</td></tr>`).join("")}</tbody></table></div>${n(R.pen)?`<p>من ينتهي أسبوعه دون الحد الأدنى يُخصم منه ${ptsT(R.pen)} ${R.penMode==="day"?"كل يوم":"كل درس"} حتى يعوّض الصفحات الناقصة.</p>`:""}`;
+  $("week-rules").innerHTML=`<h3>الحد الأدنى والمضاعفة</h3><div class="scroll"><table><thead><tr><th>الأسبوع</th><th>الحد الأدنى</th><th>تُضرب ×${R.m1}</th><th>×${R.m2}</th></tr></thead><tbody>${WEEKS.map(w=>`<tr><th>${["","الأول","الثاني","الثالث"][w]}</th><td>${pagesT(R["min"+w])}</td><td>فوق ${R["min"+w]} حتى ${R["top"+w]}</td><td>فوق ${R["top"+w]}</td></tr>`).join("")}</tbody></table></div>${n(R.pen)?`<p>من ينتهي أسبوعه دون الحد الأدنى يُخصم منه ${ptsT(R.pen)} ${R.penMode==="day"?"كل يوم":"كل درس"} حتى يعوّض الصفحات الناقصة.</p>`:""}`;
   const plus=state.adj.filter(a=>a.v>0&&state.students.some(s=>s.id===a.sid)).slice(-6).reverse();
   $("bonus").hidden=!plus.length;
   $("bonus-list").innerHTML=plus.map(a=>`<li><b>${esc(adjT(a))}</b><span class="muted">${a.note?esc(a.note)+"، ":""}${dateT(a.d)}</span></li>`).join("");
