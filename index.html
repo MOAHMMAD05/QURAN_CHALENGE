@@ -73,7 +73,7 @@ button{cursor:pointer}
 .clock b{display:block;font:700 2rem/1.15 var(--kufi);font-variant-numeric:tabular-nums}
 .clock div:first-child b{font-size:3.3rem;line-height:1;color:var(--blue)}
 .clock span{font-size:.82rem;color:var(--soft)}
-.track{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.track{display:grid;grid-template-columns:1fr 1fr;gap:12px 22px}
 .track p{font-size:.85rem;margin-bottom:5px;color:var(--soft);white-space:nowrap}
 .track p.now{color:var(--ink);font-weight:700}
 .days{display:flex;gap:3px}
@@ -88,6 +88,10 @@ section.block{padding-block:44px 8px}
 .seg{display:inline-flex;background:#dceef7;border-radius:10px;padding:4px;gap:2px;max-width:100%}
 .seg button{border:0;background:none;border-radius:7px;padding:6px 14px;font-weight:500;white-space:nowrap}
 .seg button[aria-pressed=true]{background:#fff;font-weight:700;color:var(--blue-d);box-shadow:0 1px 3px rgba(18,78,110,.18)}
+
+.seg [data-v=all]{position:relative;margin-inline-start:15px}
+.seg [data-v=all]::before{content:"";position:absolute;inset-block:5px;inset-inline-start:-9px;width:2px;background:#9cc4d8}
+@media(max-width:480px){.seg button{padding-inline:4px;font-size:.93rem}.head .seg{width:100%}}
 
 /* ── صفوف الفرق: الصف نفسه هو شريط السباق ── */
 .ranks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -105,7 +109,7 @@ section.block{padding-block:44px 8px}
 .lead-tag{font-weight:700;color:var(--gold-t);font-size:.9rem}
 
 /* ── متصدرو الأسابيع ── */
-.weeks{display:grid;grid-template-columns:repeat(3,1fr);margin-top:22px;border-block:1px solid var(--line)}
+.weeks{display:grid;grid-template-columns:repeat(4,1fr);margin-top:22px;border-block:1px solid var(--line)}
 .weeks>div{padding:16px 18px}
 .weeks>div+div{border-inline-start:1px solid var(--line)}
 .weeks h3{font-size:1rem;color:var(--blue-d)}
@@ -178,7 +182,7 @@ footer{padding:44px 0 34px;text-align:center;color:var(--soft)}
 .chip[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
 .chipin{display:flex;align-items:center;gap:7px;border:1px solid #b9d5e2;border-radius:9px;padding-inline-start:12px;min-height:40px;font-size:.93rem;font-weight:500;overflow:hidden}
 .chipin input{border:0;border-inline-start:1px solid #b9d5e2;width:76px;min-height:40px;text-align:center;background:#f5fbfe}
-.lpick{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-bottom:16px}
+.lpick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:16px}
 .lpick button{border:0;background:#dceef7;border-radius:10px;padding:8px 2px;font-size:.9rem;line-height:1.5}
 .lpick b{display:block}.lpick [aria-pressed=true]{background:var(--blue);color:#fff}
 .srow{display:grid;grid-template-columns:minmax(150px,1fr) 2fr auto;gap:14px;align-items:center;padding:11px 0;border-top:1px solid #e4f0f6}
@@ -246,7 +250,7 @@ dialog label{display:grid;gap:4px;font-weight:600}
         <button class="lock" data-act="login">دخول المشرف</button>
       </div>
       <div class="title">
-        <h1>تَحَدِّي فَاسْتَبِقُوا الْخَيْرَاتِ</h1>
+        <h1>تحدّي فاستبِقوا الخيرات</h1>
         <p class="ayah">﴿وَفِي ذَٰلِكَ فَلْيَتَنَافَسِ الْمُتَنَافِسُونَ﴾</p>
         <p class="ayah-ref">سورة المطففين، الآية 26</p>
       </div>
@@ -305,7 +309,7 @@ dialog label{display:grid;gap:4px;font-weight:600}
 <script>
 "use strict";
 /* ═════════ ثوابت ═════════ */
-const DAYS = 20, KEY = "jund_v2", MS = 864e5, FIRST_DAY = "2027-01-03", LESSON_WEEKDAYS = [0,2,5]; /* أحد، ثلاثاء، جمعة */
+const DAYS = 27, WEEKS = [1,2,3,4], KEY = "jund_v2", MS = 864e5, FIRST_DAY = "2027-01-03", LESSON_WEEKDAYS = [0,2,5]; /* أحد، ثلاثاء، جمعة */
 const CLOUD = !!FIREBASE_CONFIG.apiKey;
 const TRACK = {hifz:"حفظ",tathbit:"تثبيت"};
 /* [المفتاح، الاسم، النقاط، هل يُدخل كعدد صفحات] */
@@ -314,9 +318,9 @@ const ITEMS = {
   tathbit:[["pg","تسميع الصفحة",10,1],["mr","المراحل التراكمية",20],["j1","جزء",50],["j2","جزآن",80],["j3","ثلاثة أجزاء",120]]
 };
 const COLORS = [["#bfe3f8","#1678b5"],["#c2edd8","#0f7a55"],["#d6dcfb","#4a5cc0"],["#b9ecec","#0b7582"],["#deefbd","#587a12"],["#f9dcc4","#9a5216"]];
-const WEEK = ["","الأسبوع الأول","الأسبوع الثاني","الأسبوع الثالث"];
-const weekOf = d => d<=7?1:d<=14?2:3;
-const weekDays = w => w===1?[1,7]:w===2?[8,14]:[15,DAYS];
+const WEEK = ["","الأسبوع الأول","الأسبوع الثاني","الأسبوع الثالث","الأسبوع الرابع"];
+const weekOf = d => d<=7?1:d<=14?2:d<=21?3:4;
+const weekDays = w => w===1?[1,7]:w===2?[8,14]:w===3?[15,21]:[22,DAYS];
 
 /* ═════════ أدوات ═════════ */
 const $ = id => document.getElementById(id);
@@ -346,7 +350,7 @@ function ask(t,yes){return new Promise(r=>{const d=$("ask");$("ask-t").textConte
 /* ═════════ البيانات ═════════ */
 function defRules(){
   const pt={wird:20};for(const k in ITEMS)ITEMS[k].forEach(i=>pt[k+"_"+i[0]]=i[2]);
-  return{min1:3,min2:4,min3:6,top1:5,top2:6,top3:8,m1:1.5,m2:2,pen:30,penMode:"day",pt};
+  return{min1:3,min2:4,min3:6,min4:6,top1:5,top2:6,top3:8,top4:8,m1:1.5,m2:2,pen:30,penMode:"day",pt};
 }
 function blank(){return{v:3,start:FIRST_DAY,rules:defRules(),teams:[],students:[],log:{},adj:[]}}
 /* التقسيمة المبدئية: تظهر ما دامت قاعدة البيانات فارغة، وبعد أول حفظ تصبح التعديلات من لوحة التحكم */
@@ -487,7 +491,7 @@ function compute(){
   const R=state.rules,T=today(),LS=lessons(),last={};LS.forEach(d=>last[weekOf(d)]=d);
   const students=state.students.map(s=>{
     const L=state.log[s.id]||{},w={},debts=[];
-    for(const k of [1,2,3])w[k]={pages:0,credit:0,base:0,wird:0,adj:0,pen:0,penDays:0,min:R["min"+k]};
+    for(const k of WEEKS)w[k]={pages:0,credit:0,base:0,wird:0,adj:0,pen:0,penDays:0,min:R["min"+k]};
     for(let d=1;d<=DAYS;d++){
       const k=weekOf(d),x=w[k],e=L["d"+d];
       if(e){let p=n(e.pg);x.pages+=p;for(const q of debts){const y=Math.min(p,q.n);q.n=r2(q.n-y);p-=y}x.credit=r2(x.credit+p);x.base+=tasmee(s.type,e);x.wird+=wird(e)}
@@ -495,13 +499,13 @@ function compute(){
       if(d===last[k]&&!(s.from>d)&&x.credit<x.min)debts.push({w:k,n:r2(x.min-x.credit)});
     }
     state.adj.forEach(a=>{if(a.sid===s.id)w[weekOf(a.d)].adj+=Number(a.v)||0});
-    for(const k of [1,2,3]){const x=w[k];x.mult=multOf(k,x.credit);x.tas=r2(x.base*x.mult);x.pts=r2(x.tas+x.wird+x.adj-x.pen);
+    for(const k of WEEKS){const x=w[k];x.mult=multOf(k,x.credit);x.tas=r2(x.base*x.mult);x.pts=r2(x.tas+x.wird+x.adj-x.pen);
       const q=debts.find(q=>q.w===k);x.owe=q&&last[k]<T?q.n:0;x.state=x.credit>=x.min?"ok":last[k]>=T?"run":!q?"free":q.n>0?"owe":"late"}
-    const sum=f=>r2(w[1][f]+w[2][f]+w[3][f]);
+    const sum=f=>r2(WEEKS.reduce((a,k)=>a+w[k][f],0));
     w.all={pts:sum("pts"),pages:sum("pages"),pen:sum("pen"),owe:sum("owe")};
     return{...s,w};
   });
-  const teams=state.teams.map(t=>{const m=students.filter(s=>s.teamId===t.id),w={};for(const k of [1,2,3,"all"])w[k]={pts:r2(m.reduce((a,s)=>a+s.w[k].pts,0))};return{...t,size:m.length,w}});
+  const teams=state.teams.map(t=>{const m=students.filter(s=>s.teamId===t.id),w={};for(const k of [...WEEKS,"all"])w[k]={pts:r2(m.reduce((a,s)=>a+s.w[k].pts,0))};return{...t,size:m.length,w}});
   return{students,teams};
 }
 function rank(list,k){
@@ -520,7 +524,7 @@ const adjT = a => `${a.v>0?"تمت إضافة":"تم خصم"} ${ptsT(Math.abs(a.
 
 /* ═════════ صفحة الطلاب ═════════ */
 let period=String(weekOf(curDay())), opened=new Set();
-const PERIODS=[["1","الأول"],["2","الثاني"],["3","الثالث"],["all","الإجمالي"]];
+const PERIODS=[["1","الأول"],["2","الثاني"],["3","الثالث"],["4","الرابع"],["all","الإجمالي"]];
 function renderSegs(){document.querySelectorAll("[data-seg]").forEach(e=>{e.setAttribute("role","group");e.setAttribute("aria-label","الأسبوع");e.innerHTML=PERIODS.map(([a,b])=>`<button type="button" data-act="seg" data-v="${a}" aria-pressed="${a===period}">${b}</button>`).join("")})}
 function tick(){
   const now=new Date(), st=midnight(state.start), end=dayDate(DAYS+1), before=now<st, over=now>=end;
@@ -532,7 +536,7 @@ function tick(){
 }
 function renderTrack(){
   const t=today(),LS=lessons();
-  $("track").innerHTML=[1,2,3].map(w=>{const[a,b]=weekDays(w);return`<div><p class="${t>=a&&t<=b?"now":""}">${WEEK[w]}</p><div class="days">${LS.filter(d=>weekOf(d)===w).map(d=>`<i class="${d<t?"done":d===t?"today":""}"><b>${wdT(d).replace("ال","")}</b>${dmT(d)}</i>`).join("")}</div></div>`}).join("");
+  $("track").innerHTML=WEEKS.map(w=>{const[a,b]=weekDays(w);return`<div><p class="${t>=a&&t<=b?"now":""}">${WEEK[w]}</p><div class="days">${LS.filter(d=>weekOf(d)===w).map(d=>`<i class="${d<t?"done":d===t?"today":""}"><b>${wdT(d).replace("ال","")}</b>${dmT(d)}</i>`).join("")}</div></div>`}).join("");
 }
 function flipRender(box,html){ /* يحرّك الصفوف من مكانها القديم إلى الجديد عند تغيّر الترتيب */
   const old={};box.querySelectorAll("[data-id]").forEach(e=>old[e.dataset.id]=e.getBoundingClientRect().top);
@@ -545,7 +549,7 @@ function renderTeams(D){
   $("teams-sub").textContent=period==="all"?"مجموع نقاط التحدي كاملًا":"نقاط "+WEEK[period];
   if(!T.length)$("team-list").innerHTML=`<li class="empty">${ready?"لم تُضف الفرق بعد.":"جارٍ تحميل الترتيب…"}</li>`;
   else flipRender($("team-list"),T.map(t=>{const v=t.w[period].pts,first=t.place===1&&v>0;return`<li class="team ${first?"first":""}" data-id="${esc(t.id)}" style="${css(t)}">${v>0?`<div class="fill" style="width:${v/max*(first?100:96)}%"></div>`:""}<div class="place num">${any?t.place:"–"}</div><div>${first?'<div class="lead-tag">الفريق المتصدر</div>':""}<div class="name">${esc(t.name)}</div>${t.motto?`<div class="small">${esc(t.motto)}</div>`:""}</div><div class="pts"><b>${sg(v)}</b> نقطة</div></li>`}).join(""));
-  $("week-leaders").innerHTML=[1,2,3].map(w=>{
+  $("week-leaders").innerHTML=WEEKS.map(w=>{
     const top=l=>{const r=rank(l,w).filter(x=>x.place===1&&x.w[w].pts>0);return r.length?r.map(x=>esc(x.name)).join("، "):"لا أحد بعد"};
     const some=D.students.some(s=>s.w[w].pts>0);
     return`<div><h3>${today()>weekDays(w)[1]?"بطل":"متصدر"} ${WEEK[w]}</h3>${some?`<dl><dt>الفريق</dt><dd>${top(D.teams)}</dd><dt>الطالب</dt><dd>${top(D.students)}</dd></dl>`:`<p class="muted">لم تُسجَّل نقاط بعد</p>`}</div>`}).join("");
@@ -558,7 +562,7 @@ function weekLine(x,k){
   return`الحد الأدنى: أنجز ${x.credit} من ${pagesT(x.min)}`;
 }
 function statement(s){
-  const ks=period==="all"?[1,2,3].filter(k=>k===1||weekDays(k)[0]<=today()||s.w[k].pts):[Number(period)];
+  const ks=period==="all"?WEEKS.filter(k=>k===1||weekDays(k)[0]<=today()||s.w[k].pts):[Number(period)];
   return ks.map(k=>{const x=s.w[k],li=[];
     li.push(["نقاط التسميع"+(x.mult>1?` <span class="muted">(${x.base} × ${x.mult})</span>`:""),x.tas]);
     if(x.wird)li.push(["نقاط الورد",x.wird]);
@@ -580,7 +584,7 @@ function renderStudents(D){
 function renderSystem(){
   const R=state.rules,P=R.pt;
   $("point-tables").innerHTML=["hifz","tathbit"].map(k=>`<div class="ptab ${k}"><h3>طلاب ال${TRACK[k]}</h3><ul>${ITEMS[k].map(i=>`<li><span>${i[1]}</span><b class="num">${i[0]==="su"?`عدد صفحات السورة × ${P[k+"_su"]}`:ptsT(P[k+"_"+i[0]])}</b></li>`).join("")}</ul></div>`).join("")+`<div class="ptab wird"><h3>الورد، لجميع طلاب المجموعة</h3><ul><li><span>الموضع الأول</span><b class="num">${ptsT(P.wird)}</b></li><li><span>الموضع الثاني</span><b class="num">${ptsT(P.wird)}</b></li></ul></div>`;
-  $("week-rules").innerHTML=`<h3>الحد الأدنى والمضاعفة</h3><div class="scroll"><table><thead><tr><th>الأسبوع</th><th>الحد الأدنى</th><th>تُضرب ×${R.m1}</th><th>×${R.m2}</th></tr></thead><tbody>${[1,2,3].map(w=>`<tr><th>${["","الأول","الثاني","الثالث"][w]}</th><td>${pagesT(R["min"+w])}</td><td>فوق ${R["min"+w]} حتى ${R["top"+w]}</td><td>فوق ${R["top"+w]}</td></tr>`).join("")}</tbody></table></div>${n(R.pen)?`<p>من ينتهي أسبوعه دون الحد الأدنى يُخصم منه ${ptsT(R.pen)} ${R.penMode==="day"?"كل يوم":"كل درس"} حتى يعوّض الصفحات الناقصة.</p>`:""}`;
+  $("week-rules").innerHTML=`<h3>الحد الأدنى والمضاعفة</h3><div class="scroll"><table><thead><tr><th>الأسبوع</th><th>الحد الأدنى</th><th>تُضرب ×${R.m1}</th><th>×${R.m2}</th></tr></thead><tbody>${WEEKS.map(w=>`<tr><th>${["","الأول","الثاني","الثالث","الرابع"][w]}</th><td>${pagesT(R["min"+w])}</td><td>فوق ${R["min"+w]} حتى ${R["top"+w]}</td><td>فوق ${R["top"+w]}</td></tr>`).join("")}</tbody></table></div>${n(R.pen)?`<p>من ينتهي أسبوعه دون الحد الأدنى يُخصم منه ${ptsT(R.pen)} ${R.penMode==="day"?"كل يوم":"كل درس"} حتى يعوّض الصفحات الناقصة.</p>`:""}`;
   const plus=state.adj.filter(a=>a.v>0&&state.students.some(s=>s.id===a.sid)).slice(-6).reverse();
   $("bonus").hidden=!plus.length;
   $("bonus-list").innerHTML=plus.map(a=>`<li><b>${esc(adjT(a))}</b><span class="muted">${a.note?esc(a.note)+"، ":""}${dateT(a.d)}</span></li>`).join("");
@@ -675,7 +679,7 @@ function pPeople(){
 function pSet(){
   const R=state.rules,f=(k,l,pt)=>`<label>${l}<input class="field num" style="width:130px" type="number" min="0" step="0.5" data-${pt?"pt":"rule"}="${k}" value="${pt?R.pt[k]:R[k]}"></label>`;
   return`<div class="panel"><h3>بداية التحدي</h3><div class="form"><label>أول يوم<input class="field" type="date" data-ch="start" value="${esc(state.start)}"></label></div><p class="small muted" style="margin-top:8px">مدة التحدي ${DAYS} يومًا، والدروس أيام الأحد والثلاثاء والجمعة.</p></div>
-  <div class="panel"><h3>صفحات الأسابيع</h3>${[1,2,3].map(w=>`<div class="form" style="margin-bottom:12px">${f("min"+w,`الأسبوع ${w}: الحد الأدنى`)}${f("top"+w,`×${R.m1} حتى صفحة`)}</div>`).join("")}</div>
+  <div class="panel"><h3>صفحات الأسابيع</h3>${WEEKS.map(w=>`<div class="form" style="margin-bottom:12px">${f("min"+w,`الأسبوع ${w}: الحد الأدنى`)}${f("top"+w,`×${R.m1} حتى صفحة`)}</div>`).join("")}</div>
   <div class="panel"><h3>الخصم تحت الحد الأدنى</h3><div class="form">${f("pen","النقاط المخصومة")}<label>يتكرر<select class="field" data-ch="penmode"><option value="day">كل يوم</option><option value="lesson" ${R.penMode==="lesson"?"selected":""}>كل درس فقط</option></select></label></div></div>
   <div class="panel"><h3>قيمة النقاط</h3>${["hifz","tathbit"].map(k=>`<p><b>${TRACK[k]}</b></p><div class="form" style="margin-bottom:16px">${ITEMS[k].map(i=>f(k+"_"+i[0],i[1]+(i[0]==="su"?" (للصفحة)":""),1)).join("")}</div>`).join("")}<div class="form">${f("wird","كل موضع من الورد",1)}</div></div>
   <div class="panel"><h3>نسخة احتياطية</h3><div class="btns"><button class="btn" data-act="export">تنزيل نسخة</button><button class="btn" data-act="import">استرجاع نسخة</button><input type="file" id="file" accept=".json,application/json" hidden></div></div>
@@ -690,7 +694,7 @@ function lessonStars(){
   return out;
 }
 async function drawPhoto(){
-  const title="تَحَدِّي فَاسْتَبِقُوا الْخَيْرَاتِ",K='"Reem Kufi",Tahoma',B='"IBM Plex Sans Arabic",Tahoma',W=1080;
+  const title="تحدّي فاستبِقوا الخيرات",K='"Reem Kufi",Tahoma',B='"IBM Plex Sans Arabic",Tahoma',W=1080;
   await Promise.allSettled([document.fonts.load(`700 84px ${K}`,title),document.fonts.load(`700 40px ${B}`,"نجوم 123"),document.fonts.load(`500 34px ${B}`,"نجوم 123")]);
   const stars=lessonStars(),w=weekOf(eDay),teams=rank(compute().teams,w),c=document.createElement("canvas"),x=c.getContext("2d");
   const text=(t,px,y,font,col,al="right",dir="rtl")=>{x.font=font;x.fillStyle=col;x.textAlign=al;x.direction=dir;x.textBaseline="middle";x.fillText(t,px,y)};
