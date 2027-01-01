@@ -193,6 +193,7 @@ input::-webkit-inner-spin-button{-webkit-appearance:none}
 .line .field:first-of-type{flex:1;min-width:150px}
 .sw{width:14px;height:14px;border-radius:4px;background:var(--d);flex:none}
 dialog{border:0;border-radius:18px;padding:24px;width:min(400px,calc(100vw - 32px));color:var(--ink)}
+#photo img{display:block;width:100%;max-height:68vh;object-fit:contain;border-radius:12px;margin-bottom:16px}
 dialog::backdrop{background:rgba(18,56,74,.45)}
 dialog form{display:grid;gap:14px}
 dialog label{display:grid;gap:4px;font-weight:600}
@@ -245,7 +246,7 @@ dialog label{display:grid;gap:4px;font-weight:600}
         <button class="lock" data-act="login">دخول المشرف</button>
       </div>
       <div class="title">
-                <h1>تَحَدِّي فَاسْتَبِقُوا الْخَيْرَاتِ</h1>
+        <h1>تَحَدِّي فَاسْتَبِقُوا الْخَيْرَاتِ</h1>
         <p class="ayah">﴿وَفِي ذَٰلِكَ فَلْيَتَنَافَسِ الْمُتَنَافِسُونَ﴾</p>
         <p class="ayah-ref">سورة المطففين، الآية 26</p>
       </div>
@@ -298,6 +299,7 @@ dialog label{display:grid;gap:4px;font-weight:600}
   <p class="small muted" id="trial-hint"></p><p class="err" id="login-err" role="alert" hidden></p>
   <div class="btns"><button class="btn main" type="submit">دخول</button><button class="btn" type="button" data-act="close-login">إلغاء</button></div></form></dialog>
 <dialog id="ask"><form method="dialog"><p id="ask-t"></p><div class="btns"><button class="btn main" value="yes" id="ask-y"></button><button class="btn" value="no">إلغاء</button></div></form></dialog>
+<dialog id="photo"><img id="photo-img" alt="صورة نتائج الدرس"><div class="btns"><button class="btn main" data-act="photo-share" id="photo-share">مشاركة</button><button class="btn" data-act="photo-save">تنزيل الصورة</button><button class="btn" data-act="photo-close">إغلاق</button></div></dialog>
 <div id="toast" role="status" hidden></div>
 
 <script>
@@ -638,7 +640,7 @@ function pSum(){
   if(!state.students.length)return needPeople;
   const G=sumGroups(),R=G.flatMap(g=>g.rows),i=lessons().indexOf(eDay)+1,heard=l=>l.filter(r=>r.items.length).length;
   return`<div class="lpick" role="group" aria-label="الدرس">${lessons().map(d=>`<button data-act="lesson" data-v="${d}" aria-pressed="${d===eDay}"><b>${wdT(d)}</b>${dmT(d)}</button>`).join("")}</div>
-  <div class="panel"><div class="ghead"><h3>الدرس ${i}، ${dateT(eDay)}</h3><button class="btn" data-act="copy-sum">نسخ الملخص</button></div>
+  <div class="panel"><div class="ghead"><h3>الدرس ${i}، ${dateT(eDay)}</h3><div class="btns"><button class="btn main" data-act="photo">صورة للواتساب</button><button class="btn" data-act="copy-sum">نسخ الملخص</button></div></div>
   <p>سمّع <b>${heard(R)}</b> من ${R.length}، ومجموع الصفحات <b>${total(R,"pg")}</b>، ومجموع النقاط <b>${sg(total(R,"pts"))}</b>.</p></div>
   ${G.map(({t,rows})=>`<div class="panel tsum" style="${css(t)}"><div class="ghead"><h3>${esc(t.name)}</h3><span>سمّع <b>${heard(rows)}</b> من ${rows.length}، النقاط <b>${sg(total(rows,"pts"))}</b></span></div>
   ${rows.map(r=>`<div class="srow"><div><b>${esc(r.s.name)}</b> <span class="tag">${TRACK[r.s.type]}</span></div><div><div>${r.items.length?`<span class="hs yes">سمّع:</span> ${r.items.join("، ")}`:'<span class="hs no">لم يسمّع</span>'}</div>${r.wd?`<div class="small muted">${r.wd}</div>`:""}${r.A.map(a=>`<div class="small ${a.v<0?"err":"good"}">${a.v>0?"إضافة":"خصم"} ${ptsT(Math.abs(a.v))}${a.note?": "+esc(a.note):""}</div>`).join("")}${r.owe?`<div class="small err">عليه ${pagesT(r.owe)} من أسبوع سابق، والخصم مستمر</div>`:""}</div><div class="p num ${r.pts<0?"neg":""}">${sg(r.pts)}<small>نقطة</small></div></div>`).join("")}</div>`).join("")}
@@ -680,6 +682,47 @@ function pSet(){
   <div class="panel"><h3>بدء من جديد</h3><div class="btns"><button class="btn" data-act="restart">تصفير النقاط مع إبقاء الأسماء</button><button class="btn bad" data-act="wipe">حذف كل البيانات</button><button class="btn" data-act="roster">تحميل تقسيمة الطلاب</button><button class="btn" data-act="demo">تحميل بيانات تجريبية</button></div></div>`;
 }
 
+/* ═════════ صورة الواتساب ═════════ */
+let photo=null;
+function lessonStars(){
+  const a=sumRows().filter(r=>r.items.length&&r.pts>0).sort((x,y)=>y.pts-x.pts),out=[];let used=0;
+  for(const q of a){const g=out[out.length-1];if(g&&g.pts===q.pts)g.names.push(q.s.name);else{if(used>=3)break;out.push({place:used+1,pts:q.pts,names:[q.s.name]})}used++}
+  return out;
+}
+async function drawPhoto(){
+  const title="تَحَدِّي فَاسْتَبِقُوا الْخَيْرَاتِ",K='"Reem Kufi",Tahoma',B='"IBM Plex Sans Arabic",Tahoma',W=1080;
+  await Promise.allSettled([document.fonts.load(`700 84px ${K}`,title),document.fonts.load(`700 40px ${B}`,"نجوم 123"),document.fonts.load(`500 34px ${B}`,"نجوم 123")]);
+  const stars=lessonStars(),w=weekOf(eDay),teams=rank(compute().teams,w),c=document.createElement("canvas"),x=c.getContext("2d");
+  const text=(t,px,y,font,col,al="right",dir="rtl")=>{x.font=font;x.fillStyle=col;x.textAlign=al;x.direction=dir;x.textBaseline="middle";x.fillText(t,px,y)};
+  const box=(a,y,b,h,rad,col)=>{x.fillStyle=col;x.beginPath();x.roundRect(a,y,b,h,rad);x.fill()};
+  const wrap=(names,max)=>{x.font=`700 42px ${B}`;const L=[];let l="";names.forEach((n,i)=>{const p=n+(i<names.length-1?"،":"");const t=l?l+" "+p:p;if(l&&x.measureText(t).width>max){L.push(l);l=p}else l=t});L.push(l);return L};
+  const rows=stars.map(g=>({...g,lines:wrap(g.names,560)})).map(g=>({...g,h:Math.max(104,g.lines.length*58+40)}));
+  const sh=100+(rows.reduce((a,g)=>a+g.h,0)||90)+20,th=100+teams.length*104+20,H=Math.max(1080,290+sh+30+th+120);
+  c.width=W;c.height=H;
+  const g=x.createLinearGradient(W*.7,0,W*.3,H);g.addColorStop(0,"#bfe4f9");g.addColorStop(.5,"#e4f5fc");g.addColorStop(1,"#cdf1e0");x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.strokeStyle="rgba(255,255,255,.5)";x.lineWidth=2;
+  for(let a=60;a<W+60;a+=120)for(let b=60;b<300;b+=120){x.strokeRect(a-30,b-30,60,60);x.save();x.translate(a,b);x.rotate(Math.PI/4);x.strokeRect(-30,-30,60,60);x.restore()}
+  let fs=84;x.font=`700 ${fs}px ${K}`;while(x.measureText(title).width>W-120&&fs>40)x.font=`700 ${--fs}px ${K}`;
+  text(title,W/2,125,`700 ${fs}px ${K}`,"#0d4f79","center");
+  text(`الدرس ${lessons().indexOf(eDay)+1}، ${dateT(eDay)}`,W/2,228,`700 38px ${B}`,"#12384a","center");
+  let y=290;box(60,y,960,sh,32,"rgba(255,255,255,.9)");text("نجوم الدرس",984,y+52,`700 38px ${B}`,"#12384a");let yy=y+92;
+  if(!rows.length)text("لم تُسجَّل نقاط لهذا الدرس بعد",W/2,yy+45,`500 34px ${B}`,"#4b6b7a","center");
+  rows.forEach((g,i)=>{const m=yy+g.h/2;x.fillStyle=["#f3c14b","#d5e1e8","#f0cfae"][i];x.beginPath();x.arc(944,m,38,0,7);x.fill();text(String(g.place),944,m+2,`700 40px ${K}`,"#12384a","center");
+    g.lines.forEach((l,j)=>text(l,884,m+(j-(g.lines.length-1)/2)*58,`700 42px ${B}`,"#12384a"));text(ptsT(g.pts),96,m,`500 34px ${B}`,"#12384a","left");yy+=g.h});
+  y+=sh+30;box(60,y,960,th,32,"rgba(255,255,255,.9)");text("ترتيب الفرق، "+WEEK[w],984,y+52,`700 38px ${B}`,"#12384a");
+  const top=Math.max(1,...teams.map(t=>t.w[w].pts));
+  teams.forEach((t,i)=>{const ty=y+96+i*104,v=t.w[w].pts,bw=888*(.58+.42*Math.max(0,v)/top),k=color(t);box(984-bw,ty,bw,90,18,k[0]);
+    let f=38;x.font=`700 ${f}px ${B}`;while(x.measureText(`${t.place}. ${t.name}`).width>bw-210&&f>22)x.font=`700 ${--f}px ${B}`;
+    text(`${t.place}. ${t.name}`,956,ty+46,`700 ${f}px ${B}`,k[1]);text((v<0?"−":"")+Math.abs(v),984-bw+28,ty+46,`700 38px ${B}`,k[1],"left","ltr")});
+  if(location.protocol==="https:")text(location.host+location.pathname.replace(/\/(index\.html)?$/,""),W/2,H-58,`500 30px ${B}`,"#2d5a5e","center","ltr");
+  const blob=await new Promise(r=>c.toBlob(r,"image/png"));return new File([blob],`lesson-${iso(dayDate(eDay))}.png`,{type:"image/png"});
+}
+async function openPhoto(){
+  try{photo=await drawPhoto()}catch{return toast("تعذّر رسم الصورة في هذا المتصفح. جرّب Chrome.",true)}
+  const im=$("photo-img");if(im.src)URL.revokeObjectURL(im.src);im.src=URL.createObjectURL(photo);
+  $("photo-share").hidden=!(navigator.canShare&&navigator.canShare({files:[photo]}));$("photo").showModal();
+}
+
 /* ═════════ التنقل والأحداث ═════════ */
 function show(v){const a=v==="admin"&&isAdmin;$("site").hidden=a;$("admin").hidden=!a;if(a){$("saved").textContent="";renderAdmin()}else renderSite();document.title=a?"لوحة التحكم | فاستبقوا الخيرات":"تحدي فاستبقوا الخيرات"}
 function renderAll(){if(!$("admin").hidden)renderAdmin();else renderSite()}
@@ -698,6 +741,10 @@ const ACT={
   chip(b){const sid=b.closest(".erow").dataset.sid,on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);setItem(sid,b.dataset.v,on?1:0);refreshWk(sid);save()},
   wird(b){const g=b.closest("[data-g]").dataset.g,on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);members({id:g||null}).forEach(s=>{setItem(s.id,b.dataset.v,on?1:0);refreshWk(s.id)});save()},
   "copy-sum"(){copy(sumText())},
+  photo(){openPhoto()},
+  async "photo-share"(){try{await navigator.share({files:[photo]})}catch(e){if(e.name!=="AbortError")toast("لم تفتح المشاركة. نزّل الصورة وأرسلها من المعرض.",true)}},
+  "photo-save"(){const a=document.createElement("a");a.href=$("photo-img").src;a.download=photo.name;a.click()},
+  "photo-close"(){$("photo").close()},
   "copy-adj"(){copy(adjText())},
   aweek(b){aWeek=b.dataset.v;renderAdmin()},
   "week-adj"(){aWeek=String(weekOf(eDay));tab="adj";renderAdmin();document.querySelector(".aboxes").scrollIntoView({block:"center"})},
